@@ -31,7 +31,20 @@ const sidebar = Object.fromEntries(
   ]),
 )
 
+/** 给生成页面附加纯展示用 class，便于按 Skill 主题着色。 */
+function resolvePageClass(relativePath) {
+  const rel = (relativePath || '').replace(/\\/g, '/')
+  if (rel === 'index.md') return 'home-page'
+  const match = rel.match(/^skills\/([^/]+)\/(.+)$/)
+  if (!match) return ''
+  const [, slug, file] = match
+  if (file === 'index.md') return `skill-page skill-theme--${slug}`
+  if (file.endsWith('.md')) return `sub-skill-page skill-theme--${slug}`
+  return ''
+}
+
 export default defineConfig({
+  appearance: 'dark',
   lang: 'zh-CN',
   title: '红火 Skill 文档',
   description: '红火数据 Skill 仓库与子 Skill 的接口说明、参数与调用示例。',
@@ -41,6 +54,13 @@ export default defineConfig({
   head: [['meta', { name: 'theme-color', content: '#b42318' }]],
   markdown: {
     lineNumbers: true,
+  },
+  transformPageData(pageData) {
+    const pageClass = resolvePageClass(pageData.relativePath)
+    if (!pageClass) return
+    pageData.frontmatter.pageClass = [pageData.frontmatter.pageClass, pageClass]
+      .filter(Boolean)
+      .join(' ')
   },
   themeConfig: {
     nav: [
