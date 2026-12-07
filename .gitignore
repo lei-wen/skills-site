@@ -1,0 +1,8 @@
+node_modules/
+.skills-cache/
+docs/generated/
+docs/.vitepress/data/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+.DS_Store
+.env*

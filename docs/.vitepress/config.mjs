@@ -1,0 +1,84 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitepress'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const dataFile = path.join(__dirname, 'data', 'skills.json')
+
+let skills = []
+try {
+  skills = JSON.parse(fs.readFileSync(dataFile, 'utf8')).skills || []
+} catch {
+  // 首次运行前数据尚未生成；docs:dev / docs:build 会先执行 build-content。
+}
+
+const sidebar = Object.fromEntries(
+  skills.map((skill) => [
+    `/skills/${skill.slug}/`,
+    [
+      {
+        text: skill.displayNameZh,
+        items: [
+          { text: '概览', link: `/skills/${skill.slug}/` },
+          ...skill.subSkills.map((sub) => ({
+            text: sub.title || sub.displayNameZh || sub.name,
+            link: sub.link,
+          })),
+        ],
+      },
+    ],
+  ]),
+)
+
+export default defineConfig({
+  lang: 'zh-CN',
+  title: '红火 Skill 文档',
+  description: '红火数据 Skill 仓库与子 Skill 的接口说明、参数与调用示例。',
+  srcDir: 'generated',
+  // GitHub Pages 项目站点通过 BASE_PATH=/<仓库名>/ 注入；本地默认根路径。
+  base: process.env.BASE_PATH || '/',
+  head: [['meta', { name: 'theme-color', content: '#b42318' }]],
+  markdown: {
+    lineNumbers: true,
+  },
+  themeConfig: {
+    nav: [
+      { text: '首页', link: '/' },
+      { text: 'GitHub', link: 'https://github.com/lei-wen' },
+    ],
+    sidebar,
+    outline: { label: '本页目录', level: [2, 3] },
+    docFooter: { prev: '上一篇', next: '下一篇' },
+    lastUpdated: { text: '最后更新' },
+    returnToTopLabel: '回到顶部',
+    sidebarMenuLabel: '菜单',
+    darkModeSwitchLabel: '外观',
+    lightModeSwitchTitle: '切换到浅色模式',
+    darkModeSwitchTitle: '切换到深色模式',
+    search: {
+      provider: 'local',
+      options: {
+        translations: {
+          button: {
+            buttonText: '搜索文档',
+            buttonAriaLabel: '搜索文档',
+          },
+          modal: {
+            noResultsText: '没有找到相关内容',
+            resetButtonTitle: '清除查询条件',
+            footer: {
+              selectText: '选择',
+              navigateText: '切换',
+              closeText: '关闭',
+            },
+          },
+        },
+      },
+    },
+    footer: {
+      message: '内容由 Skill 仓库中的 SKILL.md 自动生成',
+      copyright: '红火数据 Skill 文档',
+    },
+  },
+})

@@ -1,0 +1,21 @@
+{
+  "name": "skills-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "红火数据 Skill 文档站，基于 VitePress",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "fetch": "bash scripts/fetch-skills.sh",
+    "build:content": "node scripts/build-content.mjs",
+    "docs:dev": "npm run fetch && npm run build:content && vitepress dev docs",
+    "docs:build": "npm run fetch && npm run build:content && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "gray-matter": "^4.0.3",
+    "vitepress": "^1.6.4"
+  }
+}
