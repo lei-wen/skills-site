@@ -12,7 +12,7 @@
 
 ## 环境要求
 
-- Node.js 20 或更高版本
+- Node.js 20 或更高版本（CI 使用 Node 22 LTS）
 - npm
 - git 与访问 GitHub 的网络
 
@@ -86,7 +86,7 @@ npm run build:content
 - push 到 `main`
 - 在 Actions 页面手动触发（`workflow_dispatch`）
 
-流程为：checkout → setup-node 20 → `npm ci` → `npm run fetch` → `npm run docs:build` → `actions/upload-pages-artifact` → `actions/deploy-pages`。工作流已声明 `pages: write`、`id-token: write` 权限，并使用 `concurrency: pages` 防止重复发布。
+流程为：checkout → setup-node 22 → `npm ci` → `npm run fetch` → `npm run docs:build` → `actions/upload-pages-artifact` → `actions/deploy-pages`。工作流已声明 `pages: write`、`id-token: write` 权限，并使用 `concurrency: pages` 防止重复发布。
 
 首次部署前，需要在仓库中开启 Pages：
 
