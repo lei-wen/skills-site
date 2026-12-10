@@ -53,16 +53,10 @@
 }
 
 /* ---------- 每个 Skill 的主题色与图标 ---------- */
-:where(.skill-theme--mcn-api-skill, .skill-card[href*="mcn-api-skill"]) {
+:where(.skill-theme--honghuo-skill, .skill-card[href*="honghuo-skill"]) {
   --skill-a: #ff5a36;
   --skill-b: #ffb020;
-  --skill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19V5'/%3E%3Cpath d='M4 19h16'/%3E%3Cpath d='M7 15l4-5 3 3 5-7'/%3E%3C/svg%3E");
-}
-
-:where(.skill-theme--mcn-provider-stats-skill, .skill-card[href*="mcn-provider-stats-skill"]) {
-  --skill-a: #7c6cff;
-  --skill-b: #3b82f6;
-  --skill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='7' ry='3'/%3E%3Cpath d='M5 5v6c0 1.7 3.1 3 7 3s7-1.3 7-3V5'/%3E%3Cpath d='M5 11v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E");
+  --skill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3'/%3E%3C/svg%3E");
 }
 
 :where(.skill-theme--sports-api-skill, .skill-card[href*="sports-api-skill"]) {

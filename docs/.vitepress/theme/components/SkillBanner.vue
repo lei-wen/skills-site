@@ -27,7 +27,7 @@ const description = computed(() =>
         <p class="skill-banner__eyebrow">
           <span>{{ isSub ? 'Sub Skill' : 'Skill Overview' }}</span>
           <span class="skill-banner__sep">/</span>
-          <span>{{ skill.name }}</span>
+          <span>{{ isSub ? sub.name : skill.name }}</span>
         </p>
         <p class="skill-banner__desc">{{ description }}</p>
       </div>

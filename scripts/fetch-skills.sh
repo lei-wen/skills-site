@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 将三个 Skill 仓库浅克隆到 SKILLS_CACHE_DIR（默认 .skills-cache）。
+# 将两个 Skill 仓库浅克隆到 SKILLS_CACHE_DIR（默认 .skills-cache）。
 # 已存在的仓库直接跳过，避免每次构建重复下载。
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE_DIR="${SKILLS_CACHE_DIR:-$ROOT/.skills-cache}"
 
 REPOS=(
-  "mcn_api_skill"
-  "mcn-provider-stats-skill"
+  "honghuo-skill"
   "sports-api-skill"
 )
 

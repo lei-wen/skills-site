@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * 扫描 .skills-cache 中的三个 Skill 仓库，生成 VitePress 页面与导航数据。
+ * 扫描 .skills-cache 中的两个 Skill 仓库，生成 VitePress 页面与导航数据。
  *
  * 生成物：
  *   docs/generated/                        页面（整目录由本脚本管理）
  *   docs/.vitepress/data/skills.json       首页与侧边栏数据
  *
  * 仓库布局兼容：主 SKILL.md 可在仓库根，也可在唯一的一层子目录中。
- * 子 Skill 通过递归查找 skills/ 下的 SKILL.md 得到。
+ * 子 Skill 通过递归查找 skills/ 下的 SKILL.md 得到，并保留多级嵌套关系：
+ * 二级子技能目录下若还有 skills/，其中的 SKILL.md 作为三级指南挂在该二级技能下。
  */
 
 import fs from 'node:fs'
@@ -30,14 +31,9 @@ const IGNORED = new Set(['.git', 'node_modules', '.DS_Store'])
 
 const REPOS = [
   {
-    dir: 'mcn_api_skill',
-    fallbackSlug: 'mcn-api-skill',
-    repoUrl: 'https://github.com/lei-wen/mcn_api_skill',
-  },
-  {
-    dir: 'mcn-provider-stats-skill',
-    fallbackSlug: 'mcn-provider-stats-skill',
-    repoUrl: 'https://github.com/lei-wen/mcn-provider-stats-skill',
+    dir: 'honghuo-skill',
+    fallbackSlug: 'honghuo-skill',
+    repoUrl: 'https://github.com/lei-wen/honghuo-skill',
   },
   {
     dir: 'sports-api-skill',
@@ -145,6 +141,82 @@ function findSubSkillFiles(skillsDir, result = []) {
   return result
 }
 
+function sortBySlug(list) {
+  list.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
+  for (const item of list) sortBySlug(item.children)
+}
+
+/**
+ * 收集仓库内全部子 Skill，并按目录层级还原父子关系。
+ * 返回扁平节点列表（按层级深度优先排列）与顶层节点列表。
+ */
+function collectSubSkills(repoPath, mainDir) {
+  const files = findSubSkillFiles(path.join(mainDir, 'skills'))
+
+  const nodes = files.map((filePath) => {
+    const fileRel = toPosix(path.relative(repoPath, filePath))
+    const parsed = readSkill(filePath)
+    const absDir = path.dirname(filePath)
+    const dirName = path.basename(absDir)
+    const name = parsed.name || dirName
+    return {
+      fileRel,
+      absDir,
+      name,
+      slug: slugify(name) || slugify(dirName),
+      title: parsed.title || parsed.displayNameZh || name,
+      displayNameZh: parsed.displayNameZh || parsed.title || name,
+      description: parsed.description,
+      version: parsed.version,
+      content: parsed.content,
+      children: [],
+      parent: null,
+      depth: 0,
+    }
+  })
+
+  const byDir = new Map(nodes.map((node) => [node.absDir, node]))
+  const roots = []
+
+  for (const node of nodes) {
+    let parent = null
+    let cur = path.dirname(node.absDir)
+    while (cur.length > mainDir.length && cur !== mainDir) {
+      if (byDir.has(cur)) {
+        parent = byDir.get(cur)
+        break
+      }
+      cur = path.dirname(cur)
+    }
+    if (parent) {
+      parent.children.push(node)
+      node.parent = parent
+    } else {
+      roots.push(node)
+    }
+  }
+
+  const assignDepth = (list, depth) => {
+    for (const node of list) {
+      node.depth = depth
+      assignDepth(node.children, depth + 1)
+    }
+  }
+  assignDepth(roots, 1)
+  sortBySlug(roots)
+
+  const flat = []
+  const flatten = (list) => {
+    for (const node of list) {
+      flat.push(node)
+      flatten(node.children)
+    }
+  }
+  flatten(roots)
+
+  return { roots, flat }
+}
+
 function gitBranch(repoPath) {
   try {
     return execFileSync('git', ['-C', repoPath, 'symbolic-ref', '--short', '-q', 'HEAD'], {
@@ -206,6 +278,24 @@ function yamlString(value) {
   return JSON.stringify(value)
 }
 
+function childLabel(node) {
+  return node.displayNameZh === node.name
+    ? node.name
+    : `${node.displayNameZh}（${node.name}）`
+}
+
+function renderChildList(children) {
+  if (children.length === 0) return '_暂无子 Skill。_'
+  return children
+    .map((child) => {
+      const description = child.description ? `：${child.description}` : ''
+      const nested =
+        child.children.length > 0 ? `（含 ${child.children.length} 个下级 Skill）` : ''
+      return `- [${childLabel(child)}](${child.link})${description}${nested}`
+    })
+    .join('\n')
+}
+
 function buildRepo(repo) {
   const repoPath = path.join(CACHE_DIR, repo.dir)
   if (!fs.existsSync(repoPath)) {
@@ -222,72 +312,29 @@ function buildRepo(repo) {
     slugify(mainData.name) || slugify(repo.fallbackSlug) || slugify(repo.dir)
   const displayNameZh = mainData.displayNameZh || mainData.name || repo.dir
   const version = mainData.version || '未标注'
+  const mainRoute = `/skills/${slug}/`
 
-  const subFiles = findSubSkillFiles(path.join(main.dir, 'skills'))
-  const subs = subFiles.map((filePath) => {
-    const fileRel = toPosix(path.relative(repoPath, filePath))
-    const parsed = readSkill(filePath)
-    const name = parsed.name || path.basename(path.dirname(filePath))
-    return {
-      fileRel,
-      ...parsed,
-      name,
-      slug: slugify(name) || slugify(path.basename(path.dirname(filePath))),
-      displayNameZh: parsed.displayNameZh || parsed.title || name,
-      title: parsed.title || parsed.displayNameZh || name,
-    }
-  })
+  const { roots, flat } = collectSubSkills(repoPath, main.dir)
 
   // 同一仓库内 slug 必须唯一，否则页面会互相覆盖。
   const seen = new Set()
-  for (const sub of subs) {
-    if (seen.has(sub.slug)) throw new Error(`[${repo.dir}] 子 Skill slug 重复：${sub.slug}`)
-    seen.add(sub.slug)
+  for (const node of flat) {
+    if (seen.has(node.slug)) throw new Error(`[${repo.dir}] 子 Skill slug 重复：${node.slug}`)
+    seen.add(node.slug)
+    node.link = `/skills/${slug}/${node.slug}.html`
+    node.parentSlug = node.parent ? node.parent.slug : null
   }
 
   const routes = new Map()
-  routes.set(main.fileRel, `/skills/${slug}/`)
-  for (const sub of subs) routes.set(sub.fileRel, `/skills/${slug}/${sub.slug}.html`)
+  routes.set(main.fileRel, mainRoute)
+  for (const node of flat) routes.set(node.fileRel, node.link)
 
-  const skill = {
-    slug,
-    name: mainData.name || slug,
-    displayNameZh,
-    description: mainData.description,
-    version,
-    repo: repo.dir,
-    repoUrl: repo.repoUrl,
-    branch,
-    mainFile: main.fileRel,
-    subSkills: subs.map((sub) => ({
-      slug: sub.slug,
-      name: sub.name,
-      title: sub.title,
-      displayNameZh: sub.displayNameZh,
-      description: sub.description,
-      file: sub.fileRel,
-      link: `/skills/${slug}/${sub.slug}.html`,
-    })),
-  }
+  const linkCtx = { routes, repoUrl: repo.repoUrl, branch }
 
-  const mainRoute = `/skills/${slug}/`
   const mainBody = rewriteRelativeLinks(mainData.content, {
+    ...linkCtx,
     fileRel: main.fileRel,
-    routes,
-    repoUrl: repo.repoUrl,
-    branch,
   })
-
-  const subList =
-    subs.length === 0
-      ? '_暂无子 Skill。_'
-      : subs
-          .map((sub) => {
-            const label = sub.displayNameZh === sub.name ? sub.name : `${sub.displayNameZh}（${sub.name}）`
-            const description = sub.description ? `：${sub.description}` : ''
-            return `- [${label}](/skills/${slug}/${sub.slug}.html)${description}`
-          })
-          .join('\n')
 
   const mainPage = `---
 title: ${yamlString(displayNameZh)}
@@ -302,31 +349,77 @@ ${mainBody}
 
 ## 子 Skill
 
-${subList}
+${renderChildList(roots)}
 `
   const pages = [{ route: `${slug}/index.md`, content: mainPage }]
 
-  for (const sub of subs) {
-    const body = rewriteRelativeLinks(sub.content, {
-      fileRel: sub.fileRel,
-      routes,
-      repoUrl: repo.repoUrl,
-      branch,
+  const renderNode = (node) => {
+    const body = rewriteRelativeLinks(node.content, {
+      ...linkCtx,
+      fileRel: node.fileRel,
     })
+    const backRoute = node.parent ? node.parent.link : mainRoute
+    const backLabel = node.parent ? node.parent.displayNameZh : displayNameZh
+    const childrenSection =
+      node.children.length > 0
+        ? `\n## 子 Skill\n\n${renderChildList(node.children)}\n`
+        : ''
+
     pages.push({
-      route: `${slug}/${sub.slug}.md`,
+      route: `${slug}/${node.slug}.md`,
       content: `---
-title: ${yamlString(sub.title)}
-description: ${yamlString(sub.description)}
+title: ${yamlString(node.title)}
+description: ${yamlString(node.description)}
 ---
 
 ${MARKER}
 
-[← 返回 ${displayNameZh}](${mainRoute})
+[← 返回 ${backLabel}](${backRoute})
 
 ${body}
-`,
+${childrenSection}`,
     })
+
+    for (const child of node.children) renderNode(child)
+  }
+
+  for (const node of roots) renderNode(node)
+
+  const treeNode = (node) => ({
+    slug: node.slug,
+    name: node.name,
+    title: node.title,
+    displayNameZh: node.displayNameZh,
+    description: node.description,
+    file: node.fileRel,
+    link: node.link,
+    depth: node.depth,
+    children: node.children.map(treeNode),
+  })
+
+  const skill = {
+    slug,
+    name: mainData.name || slug,
+    displayNameZh,
+    description: mainData.description,
+    version,
+    repo: repo.dir,
+    repoUrl: repo.repoUrl,
+    branch,
+    mainFile: main.fileRel,
+    subSkills: flat.map((node) => ({
+      slug: node.slug,
+      name: node.name,
+      title: node.title,
+      displayNameZh: node.displayNameZh,
+      description: node.description,
+      file: node.fileRel,
+      link: node.link,
+      depth: node.depth,
+      parentSlug: node.parentSlug,
+      childrenCount: node.children.length,
+    })),
+    tree: roots.map(treeNode),
   }
 
   return { skill, pages, repoPath }
@@ -349,6 +442,13 @@ function renderHome(skills, totalSubSkills) {
     )
     .join('\n')
 
+  const repoLinks = skills
+    .map(
+      (skill) =>
+        `<a href="${escapeHtml(skill.repoUrl)}" target="_blank" rel="noreferrer">${escapeHtml(skill.repo)}</a>`,
+    )
+    .join(' 与 ')
+
   return `---
 layout: page
 title: 红火 Skill 文档
@@ -367,7 +467,7 @@ ${cards}
 </div>
 
 <div class="home-note">
-  <p>数据来自以下公开仓库，页面由 <code>scripts/build-content.mjs</code> 自动生成。</p>
+  <p>数据来自公开仓库 ${repoLinks}，页面由 <code>scripts/build-content.mjs</code> 自动生成。</p>
 </div>
 `
 }
@@ -414,8 +514,11 @@ function main() {
   )
 
   for (const skill of skills) {
+    const nested = skill.subSkills.filter((sub) => sub.depth > 1).length
     console.log(
-      `[content] ${skill.displayNameZh} (${skill.slug}) v${skill.version}：${skill.subSkills.length} 个子 Skill`,
+      `[content] ${skill.displayNameZh} (${skill.slug}) v${skill.version}：` +
+        `${skill.subSkills.length} 个子 Skill` +
+        (nested > 0 ? `（含 ${nested} 个三级及以下 Skill）` : ''),
     )
   }
   console.log(

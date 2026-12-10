@@ -13,6 +13,26 @@ try {
   // 首次运行前数据尚未生成；docs:dev / docs:build 会先执行 build-content。
 }
 
+/** 把 Skill 树转成侧边栏项；有下级的节点折叠为分组，保持多级嵌套。 */
+function sidebarNode(node) {
+  const text = node.title || node.displayNameZh || node.name
+  if (!node.children || node.children.length === 0) {
+    return { text, link: node.link }
+  }
+  return {
+    text,
+    link: node.link,
+    collapsed: true,
+    items: node.children.map(sidebarNode),
+  }
+}
+
+/** 兼容旧数据：没有 tree 时退回扁平子 Skill 列表。 */
+function skillTree(skill) {
+  if (Array.isArray(skill.tree)) return skill.tree
+  return skill.subSkills.map((sub) => ({ ...sub, children: [] }))
+}
+
 const sidebar = Object.fromEntries(
   skills.map((skill) => [
     `/skills/${skill.slug}/`,
@@ -21,10 +41,7 @@ const sidebar = Object.fromEntries(
         text: skill.displayNameZh,
         items: [
           { text: '概览', link: `/skills/${skill.slug}/` },
-          ...skill.subSkills.map((sub) => ({
-            text: sub.title || sub.displayNameZh || sub.name,
-            link: sub.link,
-          })),
+          ...skillTree(skill).map(sidebarNode),
         ],
       },
     ],

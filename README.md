@@ -1,14 +1,13 @@
 # 红火 Skill 文档站
 
-用 VitePress 构建的静态文档站，汇总以下三个 Skill 仓库及其全部子 Skill：
+用 VitePress 构建的静态文档站，汇总以下两个 Skill 仓库及其全部子 Skill（含多级子 Skill）：
 
 | 仓库 | 展示名 | 子 Skill |
 |---|---|---|
-| [mcn_api_skill](https://github.com/lei-wen/mcn_api_skill) | 红火粉丝经济数据 | 4 |
-| [mcn-provider-stats-skill](https://github.com/lei-wen/mcn-provider-stats-skill) | 红火服务商数据统计 | 2 |
-| [sports-api-skill](https://github.com/lei-wen/sports-api-skill) | 红火体育赛事数据 | 59 |
+| [honghuo-skill](https://github.com/lei-wen/honghuo-skill) | 红火数据查询 | 4 个二级子技能 + 6 个三级接口指南 |
+| [sports-api-skill](https://github.com/lei-wen/sports-api-skill) | 红火体育赛事数据 | 59 个子 Skill |
 
-站点包含首页卡片、每个 Skill 的总览页、每个子 Skill 的完整 `SKILL.md` 页面，以及基于本地索引的中文全文搜索。
+站点包含首页卡片、每个 Skill 的总览页、每个子 Skill 的完整 `SKILL.md` 页面（多级子 Skill 在侧边栏按层级折叠展示），以及基于本地索引的中文全文搜索。
 
 ## 环境要求
 
@@ -25,7 +24,7 @@ npm run docs:dev
 
 `docs:dev` 会依次执行：
 
-1. `npm run fetch`：把三个仓库浅克隆到 `.skills-cache/`（已存在则跳过）。
+1. `npm run fetch`：把两个仓库浅克隆到 `.skills-cache/`（已存在则跳过）。
 2. `npm run build:content`：扫描仓库，生成页面与导航数据。
 3. `vitepress dev docs`：启动开发服务器（默认 http://localhost:5173/）。
 
@@ -57,7 +56,7 @@ npm run build:content
 │   └── generated/                 # 生成：全部页面（不提交）
 ├── scripts/
 │   ├── build-content.mjs          # 内容生成器
-│   └── fetch-skills.sh            # 浅克隆三个 Skill 仓库
+│   └── fetch-skills.sh            # 浅克隆两个 Skill 仓库
 └── package.json
 ```
 
@@ -71,10 +70,10 @@ npm run build:content
 
 - 在仓库根或**唯一的一层子目录**中定位主 `SKILL.md`，兼容两种仓库布局。
 - 解析 frontmatter 的 `name`、`description`、`metadata.display_name_zh`、`metadata.version`。
-- 递归查找 `skills/**/SKILL.md` 作为子 Skill，按 `name` 稳定排序。
+- 递归查找 `skills/**/SKILL.md` 作为子 Skill，并按目录层级还原父子关系：二级子技能目录下若还有 `skills/`，其中的 `SKILL.md` 作为三级指南挂在该二级技能下。
 - 跳过 `.git`、`node_modules`、`.env*`、`.DS_Store`。
 - 把 `SKILL.md` 中的相对链接改写为站内页面链接；指向 `references/` 等仓库文件的链接改写为对应 GitHub 页面，避免死链。
-- 生成 `docs/generated/index.md`、`docs/generated/skills/<skill>/index.md`、`docs/generated/skills/<skill>/<sub-skill>.md` 和 `docs/.vitepress/data/skills.json`。
+- 生成 `docs/generated/index.md`、`docs/generated/skills/<skill>/index.md`、每个子 Skill 的 `docs/generated/skills/<skill>/<sub-skill>.md` 和 `docs/.vitepress/data/skills.json`（含扁平 `subSkills` 与嵌套 `tree`）。
 - 输出不含时间戳，重复构建结果一致。
 
 不要修改或删除 `~/.agents/skills` 下的内容；本项目的全部数据只来自 `.skills-cache/` 中的克隆。
